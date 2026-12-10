@@ -1,0 +1,40 @@
+runConfig:
+    minInstances: 0
+    maxInstances: 2
+
+env:
+    - variable: NEXT_PUBLIC_BASE_URL
+      value: https://edible233reviews.com
+      availability:
+          - BUILD
+          - RUNTIME
+
+    - variable: RESEND_FROM_EMAIL
+      value: "Edible Arrangements Sugar Land <reviews@edible233reviews.com>"
+      availability:
+          - RUNTIME
+
+    - variable: GOOGLE_REVIEW_URL
+      value: "https://g.page/r/CXMug_SNt9nNEAI/review"
+      availability:
+          - RUNTIME
+
+    - variable: RESEND_API_KEY
+      secret: RESEND_API_KEY
+      availability:
+          - RUNTIME
+
+    - variable: FIREBASE_PROJECT_ID
+      value: edible-reviews
+      availability:
+          - RUNTIME
+
+    - variable: FIREBASE_CLIENT_EMAIL
+      secret: FIREBASE_CLIENT_EMAIL
+      availability:
+          - RUNTIME
+
+    - variable: FIREBASE_PRIVATE_KEY
+      secret: FIREBASE_PRIVATE_KEY
+      availability:
+          - RUNTIME
