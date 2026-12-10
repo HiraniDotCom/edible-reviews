@@ -1,4 +1,4 @@
-Edible Arrangements Sugar Land (Store #233) — Customer Review Router
+Customer Review Router
 
 A unified Next.js web application designed to collect customer feedback via single-question emails, route satisfied customers directly to Google Reviews, and capture private service recovery feedback from dissatisfied customers in Firebase Firestore.
 
@@ -17,28 +17,48 @@ Tech Stack
 • Language: TypeScript 5
 • Styling: Tailwind CSS v4 (@tailwindcss/postcss)
 • Database: Firebase Firestore (via firebase-admin SDK)
-• Email Delivery: Resend API (edible233reviews.com)
+• Email Delivery: Resend API (_YourDomain_.com)
 • Hosting & Secrets: Firebase App Hosting & Google Cloud Secret Manager
 
 Project Structure
 
-Show Code
-Download diagram SVG
+```
+├── app/
+│ ├── admin/
+│ │ └── page.tsx # Admin metrics & feedback table
+│ ├── api/
+│ │ ├── send-review-request/
+│ │ │ └── route.ts # Generates token, writes to Firestore, sends Resend email
+│ │ └── submit-feedback/
+│ │ └── route.ts # Saves private negative feedback to Firestore
+│ ├── lib/
+│ │ └── firebaseAdmin.ts # Modular Firebase Admin SDK initialization
+│ ├── review/
+│ │ ├── NegativeFeedbackForm.tsx # Client form for private customer comments
+│ │ └── page.tsx # Server-side conditional router
+│ ├── globals.css # Tailwind CSS v4 entry point
+│ ├── layout.tsx # Root layout
+│ └── page.tsx # Staff email dispatch form
+├── apphosting.yaml # Firebase App Hosting runtime & secret config
+├── next.config.ts # Configures serverExternalPackages for firebase-admin
+├── postcss.config.mjs # PostCSS configuration for Tailwind v4
+└── package.json
+```
 
 Local Development Setup
 
 1. Prerequisites
 
 • Node.js 20+
-• A Firebase project (edible-reviews) with Cloud Firestore enabled
-• A verified sending domain in Resend (edible233reviews.com)
+• A Firebase project (_Your Firebase Project Name_) with Cloud Firestore enabled
+• A verified sending domain in Resend (_YourDomain_)
 
 2. Installation
 
-bash
+````bash
 git clone <your-repository-url>
-cd edible-reviews
-npm install
+cd _Your Project Name_
+npm install```
 Use code with caution.
 
 3. Environment Variables
@@ -54,22 +74,22 @@ GOOGLE_REVIEW_URL="https://g.page/r/YOUR_GOOGLE_REVIEW_CODE/review"
 # Resend Email Configuration
 
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
-RESEND_FROM_EMAIL="Edible Arrangements Sugar Land <reviews@edible233reviews.com>"
+RESEND_FROM_EMAIL="_Your Business Name_ <reviews@*YourDomain*>"
 
 # Firebase Admin SDK Credentials
 
-FIREBASE_PROJECT_ID=edible-reviews
-FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@edible-reviews.iam.gserviceaccount.com
+FIREBASE_PROJECT_ID=*_Your Firebase Project Name_*
+FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@*YourDomainName*.iam.gserviceaccount.com
 FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 Use code with caution.
 
 4. Run Locally
 
-bash
+```bash
 npm run dev
 Use code with caution.
 • Sender Form: http://localhost:3000
-• Admin Dashboard: http://localhost:3000/admin
+• Admin Dashboard: http://localhost:3000/admin```
 
 Firestore Data Schema
 
@@ -98,10 +118,11 @@ Deployment (Firebase App Hosting)
 
 1. Store Production Secrets:bash
    firebase login
-   firebase use edible-reviews
+   firebase use _Your Firebase Project Name_
    firebase apphosting:secrets:set RESEND_API_KEY
    firebase apphosting:secrets:set FIREBASE_CLIENT_EMAIL
    firebase apphosting:secrets:set FIREBASE_PRIVATE_KEY
    Use code with caution.
 2. Deploy via GitHub: Push changes to the main branch connected to Firebase App Hosting.
-3. Custom Domain DNS (Cloudflare): Point edible233reviews.com A and TXT records to Firebase App Hosting with Cloudflare Proxy disabled (DNS only / gray cloud) for automated SSL provisioning.
+3. Custom Domain DNS (Cloudflare): Point _YourDomainName_ A and TXT records to Firebase App Hosting with Cloudflare Proxy disabled (DNS only / gray cloud) for automated SSL provisioning.
+````
