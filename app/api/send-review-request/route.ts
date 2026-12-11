@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import { db } from "@/app/lib/firebaseAdmin"; // Note: ensure this matches your folder path
+import { getAdminDb } from "@/app/lib/firebaseAdmin";
 import crypto from "crypto";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(request: Request) {
     try {
+        const apiKey = process.env.RESEND_API_KEY;
+        if (!apiKey) {
+            console.error("RESEND_API_KEY is missing in environment variables");
+            return NextResponse.json(
+                { error: "Email service is not configured" },
+                { status: 500 },
+            );
+        }
+
+        const resend = new Resend(apiKey);
+        const db = getAdminDb();
+
         const { email, customerName } = await request.json();
 
         if (!email) {
@@ -18,7 +28,7 @@ export async function POST(request: Request) {
 
         const token = crypto.randomBytes(16).toString("hex");
         const baseUrl =
-            process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+            process.env.NEXT_PUBLIC_BASE_URL || "https://edible233reviews.com";
 
         await db
             .collection("reviewRequests")
@@ -35,9 +45,9 @@ export async function POST(request: Request) {
         const positiveUrl = `${baseUrl}/review?token=${token}&rating=positive`;
         const negativeUrl = `${baseUrl}/review?token=${token}&rating=negative`;
 
-        // Resend returns { data, error } instead of throwing
         const { data, error } = await resend.emails.send({
             from: "Edible Arrangements Sugar Land <reviews@edible233reviews.com>",
+            replyTo: "edible.reviews@gmail.com",
             to: email,
             subject: "Quick question about your recent order",
             html: `
