@@ -1,93 +1,471 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import Link from 'next/link';
+import { useState, useRef } from "react";
+import Link from "next/link";
+import * as XLSX from "xlsx";
+
+interface ParsedClient {
+    customerName: string;
+    email: string;
+    phone: string;
+    valid: boolean;
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeHeader(header: string): string {
+    return header.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function extractClientFromRow(row: Record<string, unknown>): ParsedClient {
+    let customerName = "";
+    let email = "";
+    let phone = "";
+
+    for (const [rawKey, rawValue] of Object.entries(row)) {
+        const key = normalizeHeader(rawKey);
+        const value = String(rawValue ?? "").trim();
+
+        if (
+            !email &&
+            (key === "email" || key === "emailaddress" || key === "mail")
+        ) {
+            email = value;
+        } else if (
+            !customerName &&
+            (key === "name" ||
+                key === "customername" ||
+                key === "clientname" ||
+                key === "fullname" ||
+                key === "firstname")
+        ) {
+            customerName = value;
+        } else if (
+            !phone &&
+            (key === "phone" ||
+                key === "phonenumber" ||
+                key === "mobile" ||
+                key === "cell" ||
+                key === "telephone")
+        ) {
+            phone = value;
+        }
+    }
+
+    // Fallback: if no explicit email column header matched, scan values for an email address
+    if (!email) {
+        for (const rawValue of Object.values(row)) {
+            const val = String(rawValue ?? "").trim();
+            if (EMAIL_REGEX.test(val)) {
+                email = val;
+                break;
+            }
+        }
+    }
+
+    return {
+        customerName,
+        email,
+        phone,
+        valid: EMAIL_REGEX.test(email),
+    };
+}
 
 export default function HomePage() {
-  const [email, setEmail] = useState('');
-  const [customerName, setCustomerName] = useState('');
-  const [status, setStatus] = useState('');
-  const [isError, setIsError] = useState(false);
-  const [loading, setLoading] = useState(false);
+    const [mode, setMode] = useState<"single" | "bulk">("single");
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setStatus('');
-    setIsError(false);
+    // Single send state
+    const [customerName, setCustomerName] = useState("");
+    const [email, setEmail] = useState("");
+    const [phone, setPhone] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [statusMessage, setStatusMessage] = useState<{
+        type: "success" | "error";
+        text: string;
+    } | null>(null);
 
-    try {
-      const res = await fetch('/api/send-review-request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, customerName }),
-      });
+    // Bulk upload state
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const [fileName, setFileName] = useState<string>("");
+    const [parsedClients, setParsedClients] = useState<ParsedClient[]>([]);
+    const [bulkLoading, setBulkLoading] = useState(false);
+    const [bulkResult, setBulkResult] = useState<{
+        type: "success" | "error";
+        text: string;
+    } | null>(null);
 
-      const data = await res.json();
-      setLoading(false);
+    async function handleSingleSubmit(e: React.FormEvent) {
+        e.preventDefault();
+        setLoading(true);
+        setStatusMessage(null);
 
-      if (res.ok) {
-        setStatus('Review request sent!');
-        setEmail('');
-        setCustomerName('');
-      } else {
-        setIsError(true);
-        setStatus(data.error || 'Failed to send email.');
-      }
-    } catch {
-      setLoading(false);
-      setIsError(true);
-      setStatus('Network error while contacting the server.');
+        try {
+            const res = await fetch("/api/send-review-request", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ customerName, email, phone }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to send email");
+            }
+
+            setStatusMessage({
+                type: "success",
+                text: `Review request sent to ${email}!`,
+            });
+            setCustomerName("");
+            setEmail("");
+            setPhone("");
+        } catch (err) {
+            setStatusMessage({
+                type: "error",
+                text:
+                    err instanceof Error
+                        ? err.message
+                        : "Something went wrong sending the email.",
+            });
+        } finally {
+            setLoading(false);
+        }
     }
-  };
 
-  return (
-    <main className="min-h-screen flex flex-col items-center justify-center bg-gray-50 p-4">
-      <div className="max-w-md w-full flex justify-end mb-3">
-        <Link
-          href="/admin"
-          className="text-sm font-medium text-green-700 hover:text-green-800 underline"
-        >
-          View Feedback Dashboard &rarr;
-        </Link>
-      </div>
+    async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        setBulkResult(null);
 
-      <form onSubmit={handleSend} className="max-w-md w-full bg-white p-6 rounded-lg shadow">
-        <h1 className="text-xl font-bold mb-4 text-gray-900">Send Service Review Request</h1>
-        <div className="mb-3">
-          <label className="block text-sm font-medium mb-1 text-gray-700">Customer Name (Optional)</label>
-          <input
-            type="text"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            placeholder="Jane Doe"
-            className="w-full border border-gray-300 rounded-md p-2 text-sm text-gray-900"
-          />
-        </div>
-        <div className="mb-4">
-          <label className="block text-sm font-medium mb-1 text-gray-700">Customer Email</label>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="customer@example.com"
-            className="w-full border border-gray-300 rounded-md p-2 text-sm text-gray-900"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full bg-green-600 text-white py-2.5 rounded-md font-medium hover:bg-green-700 disabled:opacity-50"
-        >
-          {loading ? 'Sending...' : 'Send Review Email'}
-        </button>
-        {status && (
-          <p className={`mt-3 text-sm text-center font-medium ${isError ? 'text-red-600' : 'text-green-700'}`}>
-            {status}
-          </p>
-        )}
-      </form>
-    </main>
-  );
+        if (!file) {
+            setFileName("");
+            setParsedClients([]);
+            return;
+        }
+
+        setFileName(file.name);
+
+        try {
+            const buffer = await file.arrayBuffer();
+            const workbook = XLSX.read(buffer, { type: "array" });
+            const firstSheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[firstSheetName];
+            const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+                worksheet,
+                { defval: "" },
+            );
+
+            const clients = rows
+                .map(extractClientFromRow)
+                .filter((c) => c.customerName || c.email || c.phone);
+
+            setParsedClients(clients);
+        } catch (err) {
+            console.error("Failed to parse file:", err);
+            setParsedClients([]);
+            setBulkResult({
+                type: "error",
+                text: "Could not read file. Please upload a valid .csv, .xlsx, or .xls file.",
+            });
+        }
+    }
+
+    async function handleBulkSend() {
+        const validList = parsedClients.filter((c) => c.valid);
+        if (validList.length === 0) return;
+
+        setBulkLoading(true);
+        setBulkResult(null);
+
+        try {
+            const res = await fetch("/api/send-bulk-review-requests", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ recipients: validList }),
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Bulk send failed");
+            }
+
+            setBulkResult({
+                type: "success",
+                text: `Sent ${data.sentCount} review request${data.sentCount === 1 ? "" : "s"} successfully!${
+                    data.skippedCount > 0
+                        ? ` (${data.skippedCount} duplicate/invalid skipped)`
+                        : ""
+                }`,
+            });
+            setParsedClients([]);
+            setFileName("");
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        } catch (err) {
+            setBulkResult({
+                type: "error",
+                text:
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to send bulk emails.",
+            });
+        } finally {
+            setBulkLoading(false);
+        }
+    }
+
+    const validCount = parsedClients.filter((c) => c.valid).length;
+    const invalidCount = parsedClients.length - validCount;
+
+    return (
+        <main className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
+            <div className="w-full max-w-2xl bg-white rounded-2xl shadow-md border border-gray-100 p-8">
+                <div className="flex items-center justify-between mb-6">
+                    <div>
+                        <h1 className="text-2xl font-bold text-gray-900">
+                            Send Review Request
+                        </h1>
+                        <p className="text-sm text-gray-500 mt-1">
+                            Edible Arrangements Sugar Land — Customer Feedback
+                            Dispatcher
+                        </p>
+                    </div>
+                    <Link
+                        href="/admin"
+                        className="text-sm font-medium text-green-700 hover:text-green-800 underline"
+                    >
+                        Admin Dashboard →
+                    </Link>
+                </div>
+
+                {/* Mode Switcher Tabs */}
+                <div className="flex rounded-lg bg-gray-100 p-1 mb-6">
+                    <button
+                        type="button"
+                        onClick={() => setMode("single")}
+                        className={`flex-1 py-2 text-sm font-semibold rounded-md transition ${
+                            mode === "single"
+                                ? "bg-white text-gray-900 shadow-sm"
+                                : "text-gray-600 hover:text-gray-900"
+                        }`}
+                    >
+                        Single Client
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setMode("bulk")}
+                        className={`flex-1 py-2 text-sm font-semibold rounded-md transition ${
+                            mode === "bulk"
+                                ? "bg-white text-gray-900 shadow-sm"
+                                : "text-gray-600 hover:text-gray-900"
+                        }`}
+                    >
+                        Bulk Upload (.CSV / Excel)
+                    </button>
+                </div>
+
+                {mode === "single" ? (
+                    <form onSubmit={handleSingleSubmit} className="space-y-4">
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Customer Name
+                            </label>
+                            <input
+                                type="text"
+                                value={customerName}
+                                onChange={(e) =>
+                                    setCustomerName(e.target.value)
+                                }
+                                placeholder="Jane Doe"
+                                className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Customer Email *
+                            </label>
+                            <input
+                                type="email"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                placeholder="jane@example.com"
+                                className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Phone Number (Optional)
+                            </label>
+                            <input
+                                type="tel"
+                                value={phone}
+                                onChange={(e) => setPhone(e.target.value)}
+                                placeholder="(281) 555-0199"
+                                className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-600"
+                            />
+                        </div>
+
+                        {statusMessage && (
+                            <div
+                                className={`rounded-lg p-3 text-sm ${
+                                    statusMessage.type === "success"
+                                        ? "bg-green-50 text-green-800 border border-green-200"
+                                        : "bg-red-50 text-red-800 border border-red-200"
+                                }`}
+                            >
+                                {statusMessage.text}
+                            </div>
+                        )}
+
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white font-semibold py-2.5 px-4 rounded-lg transition cursor-pointer"
+                        >
+                            {loading ? "Sending..." : "Send Review Request"}
+                        </button>
+                    </form>
+                ) : (
+                    <div className="space-y-4">
+                        <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-green-500 transition">
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept=".csv,.xlsx,.xls"
+                                onChange={handleFileChange}
+                                id="bulk-file-upload"
+                                className="hidden"
+                            />
+                            <label
+                                htmlFor="bulk-file-upload"
+                                className="cursor-pointer flex flex-col items-center"
+                            >
+                                <span className="text-sm font-semibold text-green-700 hover:text-green-800">
+                                    {fileName
+                                        ? `Selected: ${fileName}`
+                                        : "Click to upload a .CSV or Excel (.xlsx / .xls) file"}
+                                </span>
+                                <span className="text-xs text-gray-500 mt-1">
+                                    Include columns for Name, Email, and Phone
+                                    Number
+                                </span>
+                            </label>
+                        </div>
+
+                        {parsedClients.length > 0 && (
+                            <div className="border border-gray-200 rounded-xl overflow-hidden">
+                                <div className="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center justify-between">
+                                    <span className="text-xs font-semibold text-gray-700">
+                                        Preview ({validCount} valid
+                                        {invalidCount > 0
+                                            ? `, ${invalidCount} invalid skipped`
+                                            : ""}
+                                        )
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setParsedClients([]);
+                                            setFileName("");
+                                            if (fileInputRef.current) {
+                                                fileInputRef.current.value = "";
+                                            }
+                                        }}
+                                        className="text-xs text-gray-500 hover:text-red-600 underline cursor-pointer"
+                                    >
+                                        Clear file
+                                    </button>
+                                </div>
+
+                                <div className="max-h-60 overflow-y-auto">
+                                    <table className="w-full text-left text-xs">
+                                        <thead className="bg-gray-50 text-gray-600 border-b border-gray-200 sticky top-0">
+                                            <tr>
+                                                <th className="py-2 px-3">
+                                                    Name
+                                                </th>
+                                                <th className="py-2 px-3">
+                                                    Email
+                                                </th>
+                                                <th className="py-2 px-3">
+                                                    Phone
+                                                </th>
+                                                <th className="py-2 px-3">
+                                                    Status
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100">
+                                            {parsedClients.map(
+                                                (client, idx) => (
+                                                    <tr
+                                                        key={idx}
+                                                        className={
+                                                            client.valid
+                                                                ? "bg-white"
+                                                                : "bg-red-50/60 text-red-700"
+                                                        }
+                                                    >
+                                                        <td className="py-2 px-3 font-medium">
+                                                            {client.customerName ||
+                                                                "—"}
+                                                        </td>
+                                                        <td className="py-2 px-3">
+                                                            {client.email ||
+                                                                "—"}
+                                                        </td>
+                                                        <td className="py-2 px-3">
+                                                            {client.phone ||
+                                                                "—"}
+                                                        </td>
+                                                        <td className="py-2 px-3">
+                                                            {client.valid ? (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-green-100 text-green-800">
+                                                                    Valid
+                                                                </span>
+                                                            ) : (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-100 text-red-800">
+                                                                    Invalid
+                                                                    Email
+                                                                </span>
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ),
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+
+                        {bulkResult && (
+                            <div
+                                className={`rounded-lg p-3 text-sm ${
+                                    bulkResult.type === "success"
+                                        ? "bg-green-50 text-green-800 border border-green-200"
+                                        : "bg-red-50 text-red-800 border border-red-200"
+                                }`}
+                            >
+                                {bulkResult.text}
+                            </div>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={handleBulkSend}
+                            disabled={bulkLoading || validCount === 0}
+                            className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold py-2.5 px-4 rounded-lg transition cursor-pointer"
+                        >
+                            {bulkLoading
+                                ? `Sending ${validCount} emails...`
+                                : `Send Review Requests (${validCount})`}
+                        </button>
+                    </div>
+                )}
+            </div>
+        </main>
+    );
 }
