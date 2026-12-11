@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { getAdminDb } from "@/app/lib/firebaseAdmin";
+import { buildReviewEmailHtml } from "@/app/lib/emailTemplate";
 import crypto from "crypto";
 
 export async function POST(request: Request) {
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
         const resend = new Resend(apiKey);
         const db = getAdminDb();
 
-        const { email, customerName } = await request.json();
+        const { email, customerName, phone, orderNo, orderDate } = await request.json();
 
         if (!email) {
             return NextResponse.json(
@@ -25,6 +26,19 @@ export async function POST(request: Request) {
                 { status: 400 },
             );
         }
+
+        const cleanEmail = email.trim().toLowerCase();
+        if (cleanEmail === "confirmation@freshfruit.com") {
+            return NextResponse.json(
+                { error: "Placeholder email confirmation@freshfruit.com is blocked." },
+                { status: 400 },
+            );
+        }
+
+        const cleanName = (customerName || "").trim();
+        const cleanPhone = (phone || "").trim();
+        const cleanOrderNo = (orderNo || "").trim();
+        const cleanOrderDate = (orderDate || "").trim();
 
         const token = crypto.randomBytes(16).toString("hex");
         const baseUrl =
@@ -34,8 +48,11 @@ export async function POST(request: Request) {
             .collection("reviewRequests")
             .doc(token)
             .set({
-                email,
-                customerName: customerName || "",
+                email: cleanEmail,
+                customerName: cleanName,
+                phone: cleanPhone,
+                orderNo: cleanOrderNo,
+                orderDate: cleanOrderDate,
                 status: "sent",
                 rating: null,
                 feedback: null,
@@ -44,27 +61,20 @@ export async function POST(request: Request) {
 
         const positiveUrl = `${baseUrl}/review?token=${token}&rating=positive`;
         const negativeUrl = `${baseUrl}/review?token=${token}&rating=negative`;
+        const subjectOrderPart = cleanOrderNo ? ` (#${cleanOrderNo})` : "";
 
         const { data, error } = await resend.emails.send({
             from: "Edible Arrangements Sugar Land <reviews@edible233reviews.com>",
             replyTo: "edible.reviews@gmail.com",
-            to: email,
-            subject: "Quick question about your recent order",
-            html: `
-        <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px;">
-          <h2>Hi ${customerName || "there"},</h2>
-          <p>Thank you for choosing Edible Arrangements Sugar Land! How was your experience with our service?</p>
-          <div style="margin: 30px 0;">
-            <a href="${positiveUrl}" style="background-color: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; margin-right: 12px;">
-              👍 Great!
-            </a>
-            <a href="${negativeUrl}" style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
-              👎 Needs Work
-            </a>
-          </div>
-          <p style="color: #666; font-size: 12px;">Click a button above to share your feedback in seconds.</p>
-        </div>
-      `,
+            to: cleanEmail,
+            subject: `Quick question about your Edible Arrangements order${subjectOrderPart}`,
+            html: buildReviewEmailHtml({
+                customerName: cleanName,
+                orderNo: cleanOrderNo,
+                orderDate: cleanOrderDate,
+                positiveUrl,
+                negativeUrl,
+            }),
         });
 
         if (error) {

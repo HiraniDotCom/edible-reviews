@@ -1,40 +1,21 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { getAdminDb } from "@/app/lib/firebaseAdmin";
+import { buildReviewEmailHtml } from "@/app/lib/emailTemplate";
 import crypto from "crypto";
 
 interface BulkRecipient {
     customerName?: string;
     email: string;
     phone?: string;
+    orderNo?: string;
+    orderDate?: string;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Generic placeholder emails from POS exports that should not receive review requests
 const BLOCKED_EMAILS = new Set(["confirmation@freshfruit.com"]);
-
-function buildEmailHtml(
-    customerName: string,
-    positiveUrl: string,
-    negativeUrl: string,
-) {
-    return `
-        <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px;">
-          <h2>Hi ${customerName || "there"},</h2>
-          <p>Thank you for choosing Edible Arrangements Sugar Land! How was your experience with our service?</p>
-          <div style="margin: 30px 0;">
-            <a href="${positiveUrl}" style="background-color: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; margin-right: 12px;">
-              👍 Great!
-            </a>
-            <a href="${negativeUrl}" style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">
-              👎 Needs Work
-            </a>
-          </div>
-          <p style="color: #666; font-size: 12px;">Click a button above to share your feedback in seconds.</p>
-        </div>
-    `;
-}
 
 export async function POST(request: Request) {
     try {
@@ -65,6 +46,8 @@ export async function POST(request: Request) {
             customerName: string;
             email: string;
             phone: string;
+            orderNo: string;
+            orderDate: string;
         }[] = [];
         let skippedCount = 0;
 
@@ -84,6 +67,8 @@ export async function POST(request: Request) {
                 customerName: (item.customerName || "").trim(),
                 email,
                 phone: (item.phone || "").trim(),
+                orderNo: (item.orderNo || "").trim(),
+                orderDate: (item.orderDate || "").trim(),
             });
         }
 
@@ -109,6 +94,9 @@ export async function POST(request: Request) {
             const token = crypto.randomBytes(16).toString("hex");
             const positiveUrl = `${baseUrl}/review?token=${token}&rating=positive`;
             const negativeUrl = `${baseUrl}/review?token=${token}&rating=negative`;
+            const subjectOrderPart = recipient.orderNo
+                ? ` (#${recipient.orderNo})`
+                : "";
 
             return {
                 token,
@@ -117,12 +105,14 @@ export async function POST(request: Request) {
                     from: fromAddress,
                     replyTo: "edible.reviews@gmail.com",
                     to: recipient.email,
-                    subject: "Quick question about your recent order",
-                    html: buildEmailHtml(
-                        recipient.customerName,
+                    subject: `Quick question about your Edible Arrangements order${subjectOrderPart}`,
+                    html: buildReviewEmailHtml({
+                        customerName: recipient.customerName,
+                        orderNo: recipient.orderNo,
+                        orderDate: recipient.orderDate,
                         positiveUrl,
                         negativeUrl,
-                    ),
+                    }),
                 },
             };
         });
@@ -137,6 +127,8 @@ export async function POST(request: Request) {
                     email: item.recipient.email,
                     customerName: item.recipient.customerName,
                     phone: item.recipient.phone || null,
+                    orderNo: item.recipient.orderNo || null,
+                    orderDate: item.recipient.orderDate || null,
                     status: "sent",
                     rating: null,
                     feedback: null,

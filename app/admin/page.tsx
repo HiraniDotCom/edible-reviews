@@ -7,7 +7,9 @@ interface ReviewRequestRecord {
     id: string;
     email: string;
     customerName: string;
-    phone: string | null;
+    phone?: string | null;
+    orderNo?: string | null;
+    orderDate?: string | null;
     status: string;
     rating: "positive" | "negative" | null;
     feedback: string | null;
@@ -15,6 +17,8 @@ interface ReviewRequestRecord {
     clickedAt?: string;
     updatedAt?: string;
 }
+
+const ORDER_TRACKER_URL = "https://account.ediblearrangements.com";
 
 function formatDate(isoString?: string) {
     if (!isoString) return "—";
@@ -46,6 +50,8 @@ export default async function AdminDashboardPage() {
             email: data.email || "",
             customerName: data.customerName || "",
             phone: data.phone || null,
+            orderNo: data.orderNo || null,
+            orderDate: data.orderDate || null,
             status: data.status || "sent",
             rating: data.rating || null,
             feedback: data.feedback || null,
@@ -130,6 +136,9 @@ export default async function AdminDashboardPage() {
                                 <tr>
                                     <th className="py-3.5 px-4">Customer</th>
                                     <th className="py-3.5 px-4">Phone</th>
+                                    <th className="py-3.5 px-4">
+                                        Order Details
+                                    </th>
                                     <th className="py-3.5 px-4">Email</th>
                                     <th className="py-3.5 px-4">Response</th>
                                     <th className="py-3.5 px-4">
@@ -175,22 +184,24 @@ export default async function AdminDashboardPage() {
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="py-3.5 px-4 text-gray-600">
-                                                {req.email}
-                                            </td>
                                             <td className="py-3.5 px-4 whitespace-nowrap">
-                                                {req.rating === "positive" ? (
-                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                                        👍 Great
-                                                    </span>
-                                                ) : req.rating ===
-                                                  "negative" ? (
-                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                                        👎 Needs Work
-                                                    </span>
+                                                {req.orderNo ? (
+                                                    <a
+                                                        href={ORDER_TRACKER_URL}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="font-mono text-xs font-semibold text-green-700 hover:underline block"
+                                                    >
+                                                        {req.orderNo}
+                                                    </a>
                                                 ) : (
-                                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
-                                                        Sent
+                                                    <span className="text-xs text-gray-400">
+                                                        —
+                                                    </span>
+                                                )}
+                                                {req.orderDate && (
+                                                    <span className="text-xs text-gray-500 block mt-0.5">
+                                                        {req.orderDate}
                                                     </span>
                                                 )}
                                             </td>

@@ -1,0 +1,68 @@
+export interface ReviewEmailParams {
+  customerName?: string;
+  orderNo?: string;
+  orderDate?: string;
+  positiveUrl: string;
+  negativeUrl: string;
+}
+
+const ORDER_TRACKER_URL =
+  'https://account.ediblearrangements.com';
+
+export function buildReviewEmailHtml({
+  customerName,
+  orderNo,
+  orderDate,
+  positiveUrl,
+  negativeUrl,
+}: ReviewEmailParams): string {
+  const hasOrderDetails = Boolean(orderNo || orderDate);
+
+  const orderDetailsBlock = hasOrderDetails
+    ? `
+      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 16px; margin: 16px 0 24px 0; font-size: 13px; color: #334155;">
+        <div style="font-weight: 600; color: #0f172a; margin-bottom: 6px;">Order Verification</div>
+        ${
+          orderNo
+            ? `<div style="margin-bottom: 4px;">
+                 Order Number: 
+                 <a href="${ORDER_TRACKER_URL}" target="_blank" rel="noopener noreferrer" style="color: #15803d; font-weight: 600; text-decoration: underline;">
+                   ${orderNo}
+                 </a>
+                 <span style="color: #64748b; font-size: 12px;"> (View order details &amp; status on edible.com)</span>
+               </div>`
+            : ''
+        }
+        ${
+          orderDate
+            ? `<div>Order Date: <strong style="color: #0f172a;">${orderDate}</strong></div>`
+            : ''
+        }
+      </div>
+    `
+    : '';
+
+  return `
+    <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 20px; color: #1e293b;">
+      <h2 style="margin-top: 0; color: #0f172a;">Hi ${customerName || 'there'},</h2>
+      <p style="line-height: 1.5;">
+        Thank you for choosing <strong>Edible Arrangements Sugar Land</strong>! How was your experience with your recent order?
+      </p>
+
+      ${orderDetailsBlock}
+
+      <div style="margin: 28px 0;">
+        <a href="${positiveUrl}" style="background-color: #16a34a; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; margin-right: 12px; margin-bottom: 8px;">
+          👍 Great!
+        </a>
+        <a href="${negativeUrl}" style="background-color: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; margin-bottom: 8px;">
+          👎 Needs Work
+        </a>
+      </div>
+
+      <p style="color: #64748b; font-size: 12px; line-height: 1.4;">
+        Click a button above to share your feedback in seconds. You can verify your order anytime by clicking your order number above.
+      </p>
+    </div>
+  `;
+}

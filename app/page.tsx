@@ -8,8 +8,10 @@ interface ParsedClient {
     customerName: string;
     email: string;
     phone: string;
-    valid: boolean;
-    skipReason?: string;
+    orderNo: string;
+    orderDate: string;
+    isValid: boolean;
+    reason?: string;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -48,6 +50,8 @@ function extractClientFromRow(row: Record<string, unknown>): ParsedClient {
     let lastName = "";
     let email = "";
     let phone = "";
+    let orderNo = "";
+    let orderDate = "";
 
     for (const [rawKey, rawValue] of Object.entries(row)) {
         const key = normalizeHeader(rawKey);
@@ -92,6 +96,19 @@ function extractClientFromRow(row: Record<string, unknown>): ParsedClient {
                 key.includes("tel"))
         ) {
             phone = value;
+        } else if (
+            !orderNo &&
+            (key === "orderno" ||
+                key === "ordernumber" ||
+                key === "order" ||
+                key === "orderid")
+        ) {
+            orderNo = value;
+        } else if (
+            !orderDate &&
+            (key === "orderdate" || key === "date" || key === "purchasedate")
+        ) {
+            orderDate = value;
         }
     }
 
@@ -127,8 +144,10 @@ function extractClientFromRow(row: Record<string, unknown>): ParsedClient {
         customerName,
         email,
         phone,
-        valid,
-        skipReason,
+        orderNo,
+        orderDate,
+        isValid: valid,
+        reason: skipReason,
     };
 }
 
@@ -225,14 +244,14 @@ export default function HomePage() {
                 .map((row) => {
                     const parsed = extractClientFromRow(row);
                     const lowerEmail = parsed.email.toLowerCase();
-                    if (parsed.valid && seenEmails.has(lowerEmail)) {
+                    if (parsed.isValid && seenEmails.has(lowerEmail)) {
                         return {
                             ...parsed,
-                            valid: false,
-                            skipReason: "Duplicate email",
+                            isValid: false,
+                            reason: "Duplicate email",
                         };
                     }
-                    if (parsed.valid) {
+                    if (parsed.isValid) {
                         seenEmails.add(lowerEmail);
                     }
                     return parsed;
@@ -251,7 +270,7 @@ export default function HomePage() {
     }
 
     async function handleBulkSend() {
-        const validList = parsedClients.filter((c) => c.valid);
+        const validList = parsedClients.filter((c) => c.isValid);
         if (validList.length === 0) return;
 
         setBulkLoading(true);
@@ -295,7 +314,7 @@ export default function HomePage() {
         }
     }
 
-    const validCount = parsedClients.filter((c) => c.valid).length;
+    const validCount = parsedClients.filter((c) => c.isValid).length;
     const invalidCount = parsedClients.length - validCount;
 
     return (
@@ -483,7 +502,7 @@ export default function HomePage() {
                                                     <tr
                                                         key={idx}
                                                         className={
-                                                            client.valid
+                                                            client.isValid
                                                                 ? "bg-white"
                                                                 : "bg-red-50/60 text-red-700"
                                                         }
@@ -500,14 +519,14 @@ export default function HomePage() {
                                                             {client.phone ||
                                                                 "—"}
                                                         </td>
-                                                                                                                <td className="py-2 px-3">
-                                                            {client.valid ? (
+                                                        <td className="py-2 px-3">
+                                                            {client.isValid ? (
                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-green-100 text-green-800">
                                                                     Ready
                                                                 </span>
                                                             ) : (
                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-100 text-red-800">
-                                                                    {client.skipReason ||
+                                                                    {client.reason ||
                                                                         "Skipped"}
                                                                 </span>
                                                             )}
