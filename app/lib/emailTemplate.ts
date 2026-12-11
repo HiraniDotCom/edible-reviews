@@ -1,50 +1,80 @@
 export interface ReviewEmailParams {
-  customerName?: string;
-  orderNo?: string;
-  orderDate?: string;
-  positiveUrl: string;
-  negativeUrl: string;
+    customerName?: string;
+    orderNo?: string;
+    orderDate?: string;
+    positiveUrl: string;
+    negativeUrl: string;
 }
 
-const ORDER_TRACKER_URL =
-  'https://account.ediblearrangements.com';
+const ORDER_TRACKER_URL = "https://account.ediblearrangements.com";
+
+export function formatOrderDate(raw: unknown): string {
+    if (raw === null || raw === undefined || raw === "") return "";
+
+    // Handle Excel serial date numbers (e.g., 46356 -> Nov 29, 2026)
+    const num = typeof raw === "number" ? raw : Number(String(raw).trim());
+    if (!Number.isNaN(num) && num > 20000 && num < 100000) {
+        const utcDays = Math.floor(num - 25569);
+        const date = new Date(utcDays * 86400 * 1000);
+        return date.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+            timeZone: "UTC",
+        });
+    }
+
+    // Handle standard date strings (e.g., "11/29/2026")
+    const str = String(raw).trim();
+    const parsed = new Date(str);
+    if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+        });
+    }
+
+    return str;
+}
 
 export function buildReviewEmailHtml({
-  customerName,
-  orderNo,
-  orderDate,
-  positiveUrl,
-  negativeUrl,
+    customerName,
+    orderNo,
+    orderDate,
+    positiveUrl,
+    negativeUrl,
 }: ReviewEmailParams): string {
-  const hasOrderDetails = Boolean(orderNo || orderDate);
+    const formattedOrderDate = formatOrderDate(orderDate);
+    const hasOrderDetails = Boolean(orderNo || formattedOrderDate);
 
-  const orderDetailsBlock = hasOrderDetails
-    ? `
+    const orderDetailsBlock = hasOrderDetails
+        ? `
       <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 16px; margin: 16px 0 24px 0; font-size: 13px; color: #334155;">
         <div style="font-weight: 600; color: #0f172a; margin-bottom: 6px;">Order Verification</div>
         ${
-          orderNo
-            ? `<div style="margin-bottom: 4px;">
+            orderNo
+                ? `<div style="margin-bottom: 4px;">
                  Order Number: 
                  <a href="${ORDER_TRACKER_URL}" target="_blank" rel="noopener noreferrer" style="color: #15803d; font-weight: 600; text-decoration: underline;">
                    ${orderNo}
                  </a>
                  <span style="color: #64748b; font-size: 12px;"> (View order details &amp; status on edible.com)</span>
                </div>`
-            : ''
+                : ""
         }
         ${
-          orderDate
-            ? `<div>Order Date: <strong style="color: #0f172a;">${orderDate}</strong></div>`
-            : ''
+            formattedOrderDate
+                ? `<div>Order Date: <strong style="color: #0f172a;">${formattedOrderDate}</strong></div>`
+                : ""
         }
       </div>
     `
-    : '';
+        : "";
 
-  return `
+    return `
     <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 20px; color: #1e293b;">
-      <h2 style="margin-top: 0; color: #0f172a;">Hi ${customerName || 'there'},</h2>
+      <h2 style="margin-top: 0; color: #0f172a;">Hi ${customerName || "there"},</h2>
       <p style="line-height: 1.5;">
         Thank you for choosing <strong>Edible Arrangements Sugar Land</strong>! How was your experience with your recent order?
       </p>

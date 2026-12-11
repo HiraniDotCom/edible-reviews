@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
+import { formatOrderDate } from '@/app/lib/emailTemplate';
 
 interface ParsedClient {
     customerName: string;
@@ -44,6 +45,7 @@ function findHeaderRowIndex(rows: unknown[][]): number {
     }
     return 0;
 }
+
 function extractClientFromRow(row: Record<string, unknown>): ParsedClient {
     let customerName = "";
     let firstName = "";
@@ -108,7 +110,7 @@ function extractClientFromRow(row: Record<string, unknown>): ParsedClient {
             !orderDate &&
             (key === "orderdate" || key === "date" || key === "purchasedate")
         ) {
-            orderDate = value;
+            orderDate = formatOrderDate(rawValue);
         }
     }
 
@@ -236,7 +238,7 @@ export default function HomePage() {
 
             const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
                 worksheet,
-                { range: headerRowIndex, defval: "" },
+                { range: headerRowIndex, defval: "", raw: false },
             );
 
             const seenEmails = new Set<string>();

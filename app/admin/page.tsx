@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getAdminDb } from "@/app/lib/firebaseAdmin";
+import { formatOrderDate } from "@/app/lib/emailTemplate";
 
 export const dynamic = "force-dynamic";
 
@@ -201,7 +202,7 @@ export default async function AdminDashboardPage() {
                                                 )}
                                                 {req.orderDate && (
                                                     <span className="text-xs text-gray-500 block mt-0.5">
-                                                        {req.orderDate}
+                                                        {formatOrderDate(req.orderDate)}
                                                     </span>
                                                 )}
                                             </td>
