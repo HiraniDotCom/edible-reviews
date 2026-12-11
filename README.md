@@ -1,126 +1,71 @@
-Customer Review Router
+# Customer Review Router
 
-A unified Next.js web application designed to collect customer feedback via single-question emails, route satisfied customers directly to Google Reviews, and capture private service recovery feedback from dissatisfied customers in Firebase Firestore.
+A Next.js web app that emails customers a single-question feedback prompt, sends happy customers straight to Google Reviews, and logs private service-recovery notes in Firestore.
 
-Architecture & User Flow
+## How It Works
 
-1. Request Dispatch (/): Staff enter a customer's name and email address. The backend generates a cryptographically secure 16-byte hex token, logs a sent record in Firestore, and sends an HTML email via Resend.
-2. One-Click Sentiment Capture (Email): The email presents a single question ("How was your experience with our service?") with two action buttons (👍 Great! and 👎 Needs Work) carrying the unique token and rating as URL query parameters.
-3. Conditional Routing (/review):
-	• Positive (rating=positive): Updates Firestore and executes an immediate server-side redirect (307) to the store's Google Business Profile review link.
-	• Negative (rating=negative): Updates Firestore and renders an internal feedback form so store management can address service issues privately.
-4. Admin Dashboard (/admin): Server-rendered dashboard displaying real-time conversion metrics (Total Sent, Positive, Needs Work, Awaiting Click) and a chronological log of customer responses and private feedback.
+1. **Dispatch Requests (`/`):** Staff can send a single email (name, email, optional phone) or upload a `.csv`/Excel POS export (`#,Customer,Phone,Email`). The app skips title rows, duplicates, and placeholder emails, creates unique 32-character hex tokens in Firestore, and dispatches emails via Resend.
+2. **One-Click Email Prompt:** Customers click **Great** or **Needs Work** right inside the email, passing their token and choice to `/review`.
+3. **Smart Routing (`/review`):**
+    - **Positive:** Marks the response in Firestore and redirects (307) straight to your Google Business Profile review page.
+    - **Negative:** Logs the click and opens a private form so management can follow up directly.
+4. **Admin Dashboard (`/admin`):** Displays live counts (Total Sent, Positive, Needs Work, Awaiting Click) plus a table with clickable `tel:` phone links for quick recovery calls.
 
-Tech Stack
+## Tech Stack
 
-• Framework: Next.js 16 (App Router, Server Components, Route Handlers)
-• Language: TypeScript 5
-• Styling: Tailwind CSS v4 (@tailwindcss/postcss)
-• Database: Firebase Firestore (via firebase-admin SDK)
-• Email Delivery: Resend API (custom domain)
-• Hosting & Secrets: Firebase App Hosting & Google Cloud Secret Manager
+- **Framework & UI:** Next.js 16 (App Router), TypeScript 5, Tailwind CSS v4
+- **Spreadsheet Parsing:** SheetJS (`xlsx`) for `.csv`, `.xlsx`, and `.xls` files
+- **Database:** Cloud Firestore via `firebase-admin` (lazy-initialized)
+- **Email & Hosting:** Resend API (`*yourdomainname*.com`), Firebase App Hosting, and Cloud Secret Manager
 
-Project Structure
+## Project Structure
 
-```
-├── app/
-│ ├── admin/
-│ │ └── page.tsx # Admin metrics & feedback table
-│ ├── api/
-│ │ ├── send-review-request/
-│ │ │ └── route.ts # Generates token, writes to Firestore, sends Resend email
-│ │ └── submit-feedback/
-│ │ └── route.ts # Saves private negative feedback to Firestore
-│ ├── lib/
-│ │ └── firebaseAdmin.ts # Modular Firebase Admin SDK initialization
-│ ├── review/
-│ │ ├── NegativeFeedbackForm.tsx # Client form for private customer comments
-│ │ └── page.tsx # Server-side conditional router
-│ ├── globals.css # Tailwind CSS v4 entry point
-│ ├── layout.tsx # Root layout
-│ └── page.tsx # Staff email dispatch form
-├── apphosting.yaml # Firebase App Hosting runtime & secret config
-├── next.config.ts # Configures serverExternalPackages for firebase-admin
-├── postcss.config.mjs # PostCSS configuration for Tailwind v4
-└── package.json
-```
+- `app/page.tsx` — Single-client form & bulk `.csv`/Excel uploader with preview table
+- `app/admin/page.tsx` — Live metrics & service-recovery table with phone links
+- `app/review/page.tsx` & `NegativeFeedbackForm.tsx` — Conditional router & private feedback form
+- `app/api/send-review-request/route.ts` — Single-email dispatch endpoint
+- `app/api/send-bulk-review-requests/route.ts` — Batch Firestore write & Resend batch endpoint
+- `app/api/submit-feedback/route.ts` — Saves private negative feedback
+- `app/lib/firebaseAdmin.ts` — Native App Hosting & local `.env.local` Admin SDK helper
+- `apphosting.yaml` — Runtime config, environment variables, and `RESEND_API_KEY` secret binding
 
-Local Development Setup
+## Local Setup
 
-1. Prerequisites
+1. **Install dependencies:**
 
-• Node.js 20+
-• A Firebase project (_Your Firebase Project Name_) with Cloud Firestore enabled
-• A verified sending domain in Resend (_YourDomain_)
+    ```bash
+    git clone https://github.com/HiraniDotCom/edible-reviews
+    cd *edible-reviews*
+    npm install
+    ```
 
-2. Installation
+2. **Configure `.env.local`:** Add `NEXT_PUBLIC_BASE_URL` (`http://localhost:3000`), `GOOGLE_REVIEW_URL`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and your local `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY`.
 
-````bash
-git clone <your-repository-url>
-cd _Your Project Name_
-npm install```
-Use code with caution.
+3. **Start the dev server:**
+    ```bash
+    npm run dev
+    ```
+    Open `http://localhost:3000` for the sender form and `http://localhost:3000/admin` for the dashboard.
 
-3. Environment Variables
+## Firestore Schema (`reviewRequests`)
 
-Create a .env.local file in the root directory (excluded from version control via .gitignore):
-env
-# App & Redirect Configuration
-NEXT_PUBLIC_BASE_URL=http://localhost:3000
-GOOGLE_REVIEW_URL="https://g.page/r/YOUR_GOOGLE_REVIEW_CODE/review"
+Each document uses a 32-character hex token as its ID and stores:
 
-# Resend Email Configuration
-RESEND_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
-RESEND_FROM_EMAIL="_Your Business Name_ <reviews@*YourDomain*>"
+- `email` (`string`): Customer email address
+- `customerName` (`string`): Customer name used in the greeting
+- `phone` (`string | null`): Customer phone number for service-recovery calls
+- `status` (`string`): `'sent'` or `'feedback_submitted'`
+- `rating` (`'positive' | 'negative' | null`): Selected sentiment
+- `feedback` (`string | null`): Private written comments for negative ratings
+- `createdAt`, `clickedAt`, `updatedAt` (`string`): ISO 8601 timestamps
 
-# Firebase Admin SDK Credentials
+## Production Deployment (Firebase App Hosting)
 
-FIREBASE_PROJECT_ID=*_Your Firebase Project Name_*
-FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxxxx@*YourDomainName*.iam.gserviceaccount.com
-FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
-Use code with caution.
-
-4. Run Locally
-
-```bash
-npm run dev
-Use code with caution.
-• Sender Form: http://localhost:3000
-• Admin Dashboard: http://localhost:3000/admin```
-
-Firestore Data Schema
-
-Collection: reviewRequests
-Document ID: <32-character hex token>
-
-Field	Type	Description
-email
-	string	Customer's email address
-customerName
-	string	Optional customer name used in email greeting
-status
-	string	'sent' or 'feedback_submitted'
-rating
-	string | null	'positive', 'negative', or null before click
-feedback
-	string | null	Customer's written feedback (for negative ratings)
-createdAt
-	string	ISO 8601 timestamp when email was dispatched
-clickedAt
-	string	(Optional) ISO 8601 timestamp when email button was clicked
-updatedAt
-	string	(Optional) ISO 8601 timestamp when private feedback was submitted
-
-
-Deployment (Firebase App Hosting)
-
-1. Store Production Secrets:bash
-   firebase login
-   firebase use _Your Firebase Project Name_
-   firebase apphosting:secrets:set RESEND_API_KEY
-   firebase apphosting:secrets:set FIREBASE_CLIENT_EMAIL
-   firebase apphosting:secrets:set FIREBASE_PRIVATE_KEY
-   Use code with caution.
-2. Deploy via GitHub: Push changes to the main branch connected to Firebase App Hosting.
-3. Custom Domain DNS (Cloudflare): Point _YourDomainName_ A and TXT records to Firebase App Hosting with Cloudflare Proxy disabled (DNS only / gray cloud) for automated SSL provisioning.
-````
+1. **Grant secret access (only `RESEND_API_KEY` is needed; Firestore uses native App Hosting credentials):**
+    ```bash
+    firebase login
+    firebase apphosting:secrets:set RESEND_API_KEY
+    firebase apphosting:secrets:grantaccess RESEND_API_KEY --backend review-router-app --project edible-reviews
+    ```
+2. **Deploy:** Push commits to `main` to trigger automatic rollouts.
+3. **Custom Domain (`edible233reviews.com`):** Configure the `A`, `TXT`, and `_acme-challenge` `CNAME` records in Cloudflare with proxy disabled (DNS only / grey cloud).

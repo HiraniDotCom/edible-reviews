@@ -9,50 +9,96 @@ interface ParsedClient {
     email: string;
     phone: string;
     valid: boolean;
+    skipReason?: string;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Generic placeholder emails from POS exports that should not receive review requests
+const BLOCKED_EMAILS = new Set(["confirmation@freshfruit.com"]);
 
 function normalizeHeader(header: string): string {
     return header.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+function findHeaderRowIndex(rows: unknown[][]): number {
+    for (let i = 0; i < Math.min(rows.length, 15); i++) {
+        const row = rows[i];
+        if (!Array.isArray(row)) continue;
+        const normalizedCells = row.map((cell) =>
+            normalizeHeader(String(cell ?? "")),
+        );
+        const hasEmail = normalizedCells.some((c) => c.includes("email"));
+        const hasNameOrPhone = normalizedCells.some(
+            (c) =>
+                c === "customer" ||
+                c === "name" ||
+                c === "customername" ||
+                c.includes("phone"),
+        );
+        if (hasEmail && hasNameOrPhone) {
+            return i;
+        }
+    }
+    return 0;
+}
 function extractClientFromRow(row: Record<string, unknown>): ParsedClient {
     let customerName = "";
+    let firstName = "";
+    let lastName = "";
     let email = "";
     let phone = "";
 
     for (const [rawKey, rawValue] of Object.entries(row)) {
         const key = normalizeHeader(rawKey);
         const value = String(rawValue ?? "").trim();
+        if (!value) continue;
 
-        if (
-            !email &&
-            (key === "email" || key === "emailaddress" || key === "mail")
-        ) {
+        if (!email && (key.includes("email") || key === "mail")) {
             email = value;
         } else if (
+            !firstName &&
+            (key === "firstname" ||
+                key === "fname" ||
+                key === "customerfirstname" ||
+                key === "recipientfirstname")
+        ) {
+            firstName = value;
+        } else if (
+            !lastName &&
+            (key === "lastname" ||
+                key === "lname" ||
+                key === "surname" ||
+                key === "customerlastname" ||
+                key === "recipientlastname")
+        ) {
+            lastName = value;
+        } else if (
             !customerName &&
-            (key === "name" ||
+            (key === "customer" ||
+                key === "name" ||
                 key === "customername" ||
                 key === "clientname" ||
                 key === "fullname" ||
-                key === "firstname")
+                key === "recipient" ||
+                key === "recipientname")
         ) {
             customerName = value;
         } else if (
             !phone &&
-            (key === "phone" ||
-                key === "phonenumber" ||
-                key === "mobile" ||
-                key === "cell" ||
-                key === "telephone")
+            (key.includes("phone") ||
+                key.includes("mobile") ||
+                key.includes("cell") ||
+                key.includes("tel"))
         ) {
             phone = value;
         }
     }
 
-    // Fallback: if no explicit email column header matched, scan values for an email address
+    if (!customerName && (firstName || lastName)) {
+        customerName = [firstName, lastName].filter(Boolean).join(" ");
+    }
+
     if (!email) {
         for (const rawValue of Object.values(row)) {
             const val = String(rawValue ?? "").trim();
@@ -63,11 +109,26 @@ function extractClientFromRow(row: Record<string, unknown>): ParsedClient {
         }
     }
 
+    const lowerEmail = email.toLowerCase();
+    let valid = EMAIL_REGEX.test(lowerEmail);
+    let skipReason: string | undefined;
+
+    if (!lowerEmail) {
+        valid = false;
+        skipReason = "Missing email";
+    } else if (!valid) {
+        skipReason = "Invalid email";
+    } else if (BLOCKED_EMAILS.has(lowerEmail)) {
+        valid = false;
+        skipReason = "Placeholder email";
+    }
+
     return {
         customerName,
         email,
         phone,
-        valid: EMAIL_REGEX.test(email),
+        valid,
+        skipReason,
     };
 }
 
@@ -93,7 +154,6 @@ export default function HomePage() {
         type: "success" | "error";
         text: string;
     } | null>(null);
-
     async function handleSingleSubmit(e: React.FormEvent) {
         e.preventDefault();
         setLoading(true);
@@ -148,13 +208,35 @@ export default function HomePage() {
             const workbook = XLSX.read(buffer, { type: "array" });
             const firstSheetName = workbook.SheetNames[0];
             const worksheet = workbook.Sheets[firstSheetName];
+
+            const rawGrid = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+                header: 1,
+                defval: "",
+            });
+            const headerRowIndex = findHeaderRowIndex(rawGrid);
+
             const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
                 worksheet,
-                { defval: "" },
+                { range: headerRowIndex, defval: "" },
             );
 
+            const seenEmails = new Set<string>();
             const clients = rows
-                .map(extractClientFromRow)
+                .map((row) => {
+                    const parsed = extractClientFromRow(row);
+                    const lowerEmail = parsed.email.toLowerCase();
+                    if (parsed.valid && seenEmails.has(lowerEmail)) {
+                        return {
+                            ...parsed,
+                            valid: false,
+                            skipReason: "Duplicate email",
+                        };
+                    }
+                    if (parsed.valid) {
+                        seenEmails.add(lowerEmail);
+                    }
+                    return parsed;
+                })
                 .filter((c) => c.customerName || c.email || c.phone);
 
             setParsedClients(clients);
@@ -237,7 +319,6 @@ export default function HomePage() {
                     </Link>
                 </div>
 
-                {/* Mode Switcher Tabs */}
                 <div className="flex rounded-lg bg-gray-100 p-1 mb-6">
                     <button
                         type="button"
@@ -262,7 +343,6 @@ export default function HomePage() {
                         Bulk Upload (.CSV / Excel)
                     </button>
                 </div>
-
                 {mode === "single" ? (
                     <form onSubmit={handleSingleSubmit} className="space-y-4">
                         <div>
@@ -348,8 +428,8 @@ export default function HomePage() {
                                         : "Click to upload a .CSV or Excel (.xlsx / .xls) file"}
                                 </span>
                                 <span className="text-xs text-gray-500 mt-1">
-                                    Include columns for Name, Email, and Phone
-                                    Number
+                                    Supports POS exports (#, Customer, Phone,
+                                    Email)
                                 </span>
                             </label>
                         </div>
@@ -360,7 +440,7 @@ export default function HomePage() {
                                     <span className="text-xs font-semibold text-gray-700">
                                         Preview ({validCount} valid
                                         {invalidCount > 0
-                                            ? `, ${invalidCount} invalid skipped`
+                                            ? `, ${invalidCount} skipped`
                                             : ""}
                                         )
                                     </span>
@@ -384,7 +464,7 @@ export default function HomePage() {
                                         <thead className="bg-gray-50 text-gray-600 border-b border-gray-200 sticky top-0">
                                             <tr>
                                                 <th className="py-2 px-3">
-                                                    Name
+                                                    Customer
                                                 </th>
                                                 <th className="py-2 px-3">
                                                     Email
@@ -420,15 +500,15 @@ export default function HomePage() {
                                                             {client.phone ||
                                                                 "—"}
                                                         </td>
-                                                        <td className="py-2 px-3">
+                                                                                                                <td className="py-2 px-3">
                                                             {client.valid ? (
                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-green-100 text-green-800">
-                                                                    Valid
+                                                                    Ready
                                                                 </span>
                                                             ) : (
                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-100 text-red-800">
-                                                                    Invalid
-                                                                    Email
+                                                                    {client.skipReason ||
+                                                                        "Skipped"}
                                                                 </span>
                                                             )}
                                                         </td>

@@ -11,6 +11,9 @@ interface BulkRecipient {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Generic placeholder emails from POS exports that should not receive review requests
+const BLOCKED_EMAILS = new Set(["confirmation@freshfruit.com"]);
+
 function buildEmailHtml(
     customerName: string,
     positiveUrl: string,
@@ -56,7 +59,7 @@ export async function POST(request: Request) {
             );
         }
 
-        // Deduplicate by email and filter invalid addresses
+        // Deduplicate by email and filter invalid or placeholder addresses
         const seenEmails = new Set<string>();
         const validRecipients: {
             customerName: string;
@@ -67,7 +70,12 @@ export async function POST(request: Request) {
 
         for (const item of rawRecipients) {
             const email = (item.email || "").trim().toLowerCase();
-            if (!email || !EMAIL_REGEX.test(email) || seenEmails.has(email)) {
+            if (
+                !email ||
+                !EMAIL_REGEX.test(email) ||
+                BLOCKED_EMAILS.has(email) ||
+                seenEmails.has(email)
+            ) {
                 skippedCount++;
                 continue;
             }
