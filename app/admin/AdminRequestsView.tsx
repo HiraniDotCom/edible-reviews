@@ -5,17 +5,19 @@ import { formatOrderDate } from "@/app/lib/emailTemplate";
 
 const ORDER_TRACKER_URL = "https://account.ediblearrangements.com";
 
-export interface AdminRequestItem {
+export interface ReviewRequestRecord {
     id: string;
     email: string;
     customerName: string;
-    phone: string | null;
-    orderNo: string | null;
-    orderDate: string | null;
+    phone?: string | null;
+    orderNo?: string | null;
+    orderDate?: string | null;
     status: string;
     rating: "positive" | "negative" | null;
     feedback: string | null;
     createdAt: string;
+    clickedAt?: string;
+    updatedAt?: string;
 }
 
 type FilterType = "all" | "positive" | "negative" | "pending";
@@ -34,7 +36,7 @@ function formatDate(isoString?: string) {
 export default function AdminRequestsView({
     requests,
 }: {
-    requests: AdminRequestItem[];
+    requests: ReviewRequestRecord[];
 }) {
     const [activeFilter, setActiveFilter] = useState<FilterType>("all");
 
