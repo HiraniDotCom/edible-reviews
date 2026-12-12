@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { getAdminDb } from "@/app/lib/firebaseAdmin";
-import { buildReviewEmailHtml } from "@/app/lib/emailTemplate";
+import {
+    buildReviewEmailHtml,
+    buildReviewEmailText,
+} from "@/app/lib/emailTemplate";
 import crypto from "crypto";
 
 interface BulkRecipient {
@@ -107,6 +110,13 @@ export async function POST(request: Request) {
                     to: recipient.email,
                     subject: `Quick question about your Edible Arrangements order${subjectOrderPart}`,
                     html: buildReviewEmailHtml({
+                        customerName: recipient.customerName,
+                        orderNo: recipient.orderNo,
+                        orderDate: recipient.orderDate,
+                        positiveUrl,
+                        negativeUrl,
+                    }),
+                    text: buildReviewEmailText({
                         customerName: recipient.customerName,
                         orderNo: recipient.orderNo,
                         orderDate: recipient.orderDate,
