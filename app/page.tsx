@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
-import { formatOrderDate } from '@/app/lib/emailTemplate';
+import { formatOrderDate } from "@/app/lib/emailTemplate";
 
 interface ParsedClient {
     customerName: string;
@@ -238,7 +238,7 @@ export default function HomePage() {
 
             const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
                 worksheet,
-                { range: headerRowIndex, defval: "", raw: false },
+                { range: headerRowIndex, defval: "", raw: true },
             );
 
             const seenEmails = new Set<string>();
@@ -438,7 +438,7 @@ export default function HomePage() {
                                 onChange={handleFileChange}
                                 id="bulk-file-upload"
                                 className="hidden"
-                            />
+                            />{" "}
                             <label
                                 htmlFor="bulk-file-upload"
                                 className="cursor-pointer flex flex-col items-center"
@@ -449,8 +449,8 @@ export default function HomePage() {
                                         : "Click to upload a .CSV or Excel (.xlsx / .xls) file"}
                                 </span>
                                 <span className="text-xs text-gray-500 mt-1">
-                                    Supports POS exports (#, Customer, Phone,
-                                    Email)
+                                    Supports POS exports (#, Order No, Customer,
+                                    Phone, Email, Order Date)
                                 </span>
                             </label>
                         </div>
@@ -480,7 +480,7 @@ export default function HomePage() {
                                     </button>
                                 </div>
 
-                                <div className="max-h-60 overflow-y-auto">
+                                <div className="max-h-60 overflow-x-auto overflow-y-auto">
                                     <table className="w-full text-left text-xs">
                                         <thead className="bg-gray-50 text-gray-600 border-b border-gray-200 sticky top-0">
                                             <tr>
@@ -492,6 +492,12 @@ export default function HomePage() {
                                                 </th>
                                                 <th className="py-2 px-3">
                                                     Phone
+                                                </th>
+                                                <th className="py-2 px-3">
+                                                    Order #
+                                                </th>
+                                                <th className="py-2 px-3">
+                                                    Order Date
                                                 </th>
                                                 <th className="py-2 px-3">
                                                     Status
@@ -509,19 +515,27 @@ export default function HomePage() {
                                                                 : "bg-red-50/60 text-red-700"
                                                         }
                                                     >
-                                                        <td className="py-2 px-3 font-medium">
+                                                        <td className="py-2 px-3 font-medium whitespace-nowrap">
                                                             {client.customerName ||
                                                                 "—"}
                                                         </td>
-                                                        <td className="py-2 px-3">
+                                                        <td className="py-2 px-3 whitespace-nowrap">
                                                             {client.email ||
                                                                 "—"}
                                                         </td>
-                                                        <td className="py-2 px-3">
+                                                        <td className="py-2 px-3 whitespace-nowrap">
                                                             {client.phone ||
                                                                 "—"}
                                                         </td>
-                                                        <td className="py-2 px-3">
+                                                        <td className="py-2 px-3 font-mono whitespace-nowrap">
+                                                            {client.orderNo ||
+                                                                "—"}
+                                                        </td>
+                                                        <td className="py-2 px-3 whitespace-nowrap">
+                                                            {client.orderDate ||
+                                                                "—"}
+                                                        </td>
+                                                        <td className="py-2 px-3 whitespace-nowrap">
                                                             {client.isValid ? (
                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-green-100 text-green-800">
                                                                     Ready

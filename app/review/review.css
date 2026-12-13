@@ -1,0 +1,24 @@
+.edible-card {
+    background-color: #ffffff;
+    border: 1px solid #ece7e2;
+    border-radius: 1rem;
+    box-shadow: 0 4px 20px rgba(37, 37, 37, 0.05);
+}
+
+.edible-btn-primary {
+    background-color: #e10700;
+    color: #ffffff;
+    font-weight: 700;
+    border-radius: 9999px;
+    transition:
+        background-color 0.15s ease,
+        transform 0.1s ease;
+}
+
+.edible-btn-primary:hover {
+    background-color: #b80600;
+}
+
+.edible-btn-primary:active {
+    transform: scale(0.98);
+}
