@@ -124,10 +124,13 @@ export function buildReviewEmailHtml({
           <!-- Edible Brand Header -->
           <tr>
             <td style="padding: 22px 28px 16px 28px; border-bottom: 1px solid #f2ede8;">
-              <div style="font-size: 26px; font-weight: 800; color: #E10700; letter-spacing: -0.5px; line-height: 1; text-transform: lowercase;">
-                edible<span style="font-size: 11px; vertical-align: super;">&reg;</span>
-              </div>
-              <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #595959; margin-top: 4px;">
+              <img
+                src="https://edible233reviews.com/Edible-Logo.png"
+                alt="Edible Arrangements"
+                height="34"
+                style="display: block; height: 34px; width: auto; border: 0;"
+              />
+              <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #595959; margin-top: 8px;">
                 Sugar Land, TX &bull; Store #233
               </div>
             </td>

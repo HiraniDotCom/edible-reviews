@@ -33,10 +33,10 @@ export default function ReviewLayout({
                     <EdibleLogo subtitle="Sugar Land, TX • Store #233" />
 
                     <a
-                        href="tel:+12813130500"
+                        href="tel:+12813130089"
                         className="text-xs sm:text-sm font-bold text-[#E10700] hover:underline"
                     >
-                        (281) 313-0500
+                        (281) 313-0089
                     </a>
                 </div>
             </header>
@@ -48,7 +48,7 @@ export default function ReviewLayout({
             <footer className="bg-white border-t border-[#ece7e2] py-6 px-4 text-center text-xs text-[#595959]">
                 <div className="max-w-3xl mx-auto space-y-1">
                     <p className="font-bold text-[#252525]">
-                        Edible Arrangements® • Sugar Land Store #233
+                        Edible Arrangements® • Sugar Land, TX
                     </p>
                     <p>16126 Southwest Fwy, Suite 170, Sugar Land, TX 77479</p>
                     <p className="text-[11px] text-gray-400 pt-1">
