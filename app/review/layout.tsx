@@ -30,11 +30,11 @@ export default function ReviewLayout({
             {/* Customer-Facing Edible Brand Header */}
             <header className="bg-white border-b border-[#ece7e2]">
                 <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-                    <EdibleLogo subtitle="Sugar Land, TX • Store #233" />
+                    <EdibleLogo subtitle="Sugar Land, TX" />
 
                     <a
                         href="tel:+12813130089"
-                        className="text-xs sm:text-sm font-bold text-[#E10700] hover:underline"
+                        className="text-normal pt-6 sm:text-sm font-bold text-[#E10700] hover:underline"
                     >
                         (281) 313-0089
                     </a>

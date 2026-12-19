@@ -131,7 +131,7 @@ export function buildReviewEmailHtml({
                 style="display: block; height: 34px; width: auto; border: 0;"
               />
               <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #595959; margin-top: 8px;">
-                Sugar Land, TX &bull; Store #233
+                Sugar Land, TX
               </div>
             </td>
           </tr>
